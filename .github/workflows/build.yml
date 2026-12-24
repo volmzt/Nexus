@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -42,7 +42,21 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Get the signing key from Secrets
+        env:
+          KEY_B64: ${{ secrets.NEXUS_KEYSTORE_BASE64 }}
+          KEY_PASS: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEY_B64" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Add the secrets NEXUS_KEYSTORE_BASE64 and NEXUS_KEYSTORE_PASSWORD (Settings, Secrets and variables, Actions)"
+            exit 1
+          fi
+          printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/nexus.jks"
+
       - name: Build debug and release APK
+        env:
+          NEXUS_KEYSTORE_FILE: ${{ runner.temp }}/nexus.jks
+          NEXUS_KEYSTORE_PASSWORD: ${{ secrets.NEXUS_KEYSTORE_PASSWORD }}
         run: ./gradlew assembleDebug assembleRelease
 
       - name: Upload debug APK
